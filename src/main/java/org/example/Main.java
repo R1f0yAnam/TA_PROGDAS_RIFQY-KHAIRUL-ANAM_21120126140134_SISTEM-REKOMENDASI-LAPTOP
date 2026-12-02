@@ -8,15 +8,12 @@ import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
-import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.RadioButton;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Separator;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.TextField;
-import javafx.scene.control.ToggleGroup;
 import javafx.scene.effect.DropShadow;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.FlowPane;
@@ -35,7 +32,7 @@ public class Main extends Application {
 
     private static final String STYLE_INPUT =
             "-fx-background-color: rgba(255,255,255,0.92); -fx-border-color: #cbd5e1; "
-                    + "-fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 5 10; -fx-font-size: 12;";
+                    + "-fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 6 10; -fx-font-size: 12.2;";
 
     private static final String STYLE_GLASS_PANEL =
             "-fx-background-color: rgba(255,255,255,0.78); -fx-background-radius: 14; "
@@ -57,6 +54,15 @@ public class Main extends Application {
     private Label labelStatusHasil;
     private HBox boxPreviewTipe;
 
+    // Pop-up Filter & Urutkan di pojok kanan atas Hasil Rekomendasi
+    private FilterHasilPopup filterPopup;
+    private Button btnFilterHasil;
+    private boolean sudahPernahCari = false;
+    private String lastNamaUser = "";
+    private int lastBudget = 150000000;
+    private String lastTipeDipilih = "Semua Tipe";
+    private String lastKebutuhan = "AI & Machine Learning";
+
     // Background Animasi Pixel Musiman
     private PixelSeasonBackground pixelBg;
 
@@ -75,7 +81,7 @@ public class Main extends Application {
     private Button btnAksiPanelKanan;
     private String tabAktif = "bandingkan";
 
-    // Panel Bawah (Statistik & Hasil Benchmark — Tema Putih Transparan)
+    // Panel Bawah (Statistik & Hasil Benchmark — Ukuran Ringkas)
     private RadarChartView radarChart;
     private VBox containerTabelBeda;
     private ScrollPane scrollTabelBeda;
@@ -125,26 +131,21 @@ public class Main extends Application {
 
         HBox headerBox = new HBox(16, btnLeaderboard, boxJudul, spacerHeader, boxTombolKananAtas);
         headerBox.setAlignment(Pos.CENTER_LEFT);
-        headerBox.setPadding(new Insets(13, 22, 13, 22));
+        headerBox.setPadding(new Insets(12, 22, 12, 22));
         headerBox.setStyle("-fx-background-color: linear-gradient(to right, rgba(15,23,42,0.88), rgba(30,27,75,0.88), rgba(29,78,216,0.88));");
 
-        // === KIRI ATAS: FILTER KEBUTUHAN ===
-        Label lblForm = buatJudulSection("Filter Kebutuhan");
+        // === KIRI ATAS: KEBUTUHAN (HANYA 4 INPUT UTAMA) ===
+        Label lblForm = buatJudulSection("Kebutuhan");
 
         TextField inputNama = new TextField();
         inputNama.setPromptText("Masukkan nama Anda...");
         inputNama.setStyle(STYLE_INPUT);
 
-        TextField inputBudget = new TextField("150000000");
-        inputBudget.setPromptText("Contoh: 25000000 atau 150000000");
+        // Budget Maksimal: ketik manual + format koma otomatis (contoh: 150,000,000)
+        TextField inputBudget = new TextField("150,000,000");
+        inputBudget.setPromptText("Ketik manual (contoh: 25,000,000)");
         inputBudget.setStyle(STYLE_INPUT);
-
-        HBox boxQuickBudget = new HBox(6,
-                buatChipBudget("20 jt", "20000000", inputBudget),
-                buatChipBudget("50 jt", "50000000", inputBudget),
-                buatChipBudget("95 jt", "95000000", inputBudget),
-                buatChipBudget("150 jt", "150000000", inputBudget)
-        );
+        pasangFormatKomaAngka(inputBudget);
 
         ComboBox<String> comboTipe = new ComboBox<>();
         comboTipe.getItems().addAll(KatalogLaptop.DAFTAR_TIPE);
@@ -159,54 +160,11 @@ public class Main extends Application {
         updatePreviewTipe("Semua Tipe");
         comboTipe.setOnAction(e -> updatePreviewTipe(comboTipe.getValue()));
 
-        ComboBox<String> comboProsesor = new ComboBox<>();
-        comboProsesor.getItems().addAll(KatalogLaptop.DAFTAR_PROSESOR);
-        comboProsesor.getSelectionModel().select(0);
-        comboProsesor.setMaxWidth(Double.MAX_VALUE);
-        comboProsesor.setStyle(STYLE_INPUT);
-
         ComboBox<String> comboKebutuhan = new ComboBox<>();
         comboKebutuhan.getItems().addAll(KatalogLaptop.DAFTAR_KEBUTUHAN);
         comboKebutuhan.getSelectionModel().select(2);
         comboKebutuhan.setMaxWidth(Double.MAX_VALUE);
         comboKebutuhan.setStyle(STYLE_INPUT);
-
-        ComboBox<String> comboRam = new ComboBox<>();
-        comboRam.getItems().addAll(KatalogLaptop.OPSI_RAM_PRESET);
-        comboRam.setEditable(true);
-        comboRam.setValue("Bebas");
-        comboRam.getEditor().setPromptText("Pilih atau ketik (misal: 48, 128)");
-        comboRam.setMaxWidth(Double.MAX_VALUE);
-        comboRam.setStyle("-fx-background-color: rgba(255,255,255,0.92); -fx-border-color: #cbd5e1; -fx-border-radius: 8; -fx-background-radius: 8;");
-
-        // Opsi Mode RAM (Font Hitam)
-        ToggleGroup groupModeRam = new ToggleGroup();
-        RadioButton rbRamBawaan = new RadioButton("RAM Bawaan");
-        rbRamBawaan.setToggleGroup(groupModeRam);
-        rbRamBawaan.setUserData(false);
-        rbRamBawaan.setTextFill(Color.BLACK);
-        rbRamBawaan.setStyle("-fx-text-fill: #000000;");
-
-        RadioButton rbRamUpgrade = new RadioButton("Termasuk Max Upgrade");
-        rbRamUpgrade.setToggleGroup(groupModeRam);
-        rbRamUpgrade.setUserData(true);
-        rbRamUpgrade.setSelected(true);
-        rbRamUpgrade.setTextFill(Color.BLACK);
-        rbRamUpgrade.setStyle("-fx-text-fill: #000000;");
-        HBox boxModeRam = new HBox(10, rbRamBawaan, rbRamUpgrade);
-
-        // Preferensi Tambahan (Font Hitam)
-        Label lblPreferensi = buatLabelField("Preferensi Tambahan");
-        lblPreferensi.setTextFill(Color.BLACK);
-        lblPreferensi.setStyle("-fx-text-fill: #000000;");
-
-        CheckBox cbRingan = new CheckBox("Prioritas bobot ringan (<= 1.5 kg)");
-        cbRingan.setTextFill(Color.BLACK);
-        cbRingan.setStyle("-fx-text-fill: #000000;");
-
-        CheckBox cbOled = new CheckBox("Diutamakan layar OLED");
-        cbOled.setTextFill(Color.BLACK);
-        cbOled.setStyle("-fx-text-fill: #000000;");
 
         Button btnCari = new Button("Cari Rekomendasi");
         btnCari.setMaxWidth(Double.MAX_VALUE);
@@ -218,34 +176,45 @@ public class Main extends Application {
         btnReset.setStyle("-fx-background-color: rgba(241,245,249,0.92); -fx-text-fill: #334155; -fx-font-weight: bold; "
                 + "-fx-padding: 7; -fx-background-radius: 9; -fx-border-color: #cbd5e1; -fx-border-radius: 9; -fx-cursor: hand;");
 
-        VBox isiForm = new VBox(5,
+        VBox isiForm = new VBox(8,
                 lblForm,
                 buatLabelField("Nama Pengguna"), inputNama,
-                buatLabelField("Budget Maksimal (Rp)"), inputBudget, boxQuickBudget,
+                buatLabelField("Budget Maksimal (Rp)"), inputBudget,
                 buatLabelField("Tipe Perangkat"), comboTipe, boxPreviewTipe,
-                buatLabelField("Tipe Prosesor (Intel / AMD / ARM)"), comboProsesor,
                 buatLabelField("Kebutuhan Utama"), comboKebutuhan,
-                buatLabelField("Minimal RAM (Bebas s/d 128 GB)"), comboRam, boxModeRam,
-                lblPreferensi, cbRingan, cbOled,
                 new Separator(),
                 btnCari, btnReset
         );
-        isiForm.setPadding(new Insets(13));
+        isiForm.setPadding(new Insets(14));
         isiForm.setStyle("-fx-background-color: transparent;");
 
         ScrollPane scrollFilter = new ScrollPane(isiForm);
         scrollFilter.setFitToWidth(true);
-        scrollFilter.setPrefWidth(305);
-        scrollFilter.setMinWidth(305);
+        scrollFilter.setPrefWidth(295);
+        scrollFilter.setMinWidth(295);
         scrollFilter.setStyle("-fx-background: transparent; " + STYLE_GLASS_PANEL);
         scrollFilter.setEffect(buatBayanganHalus());
 
-        // === TENGAH ATAS: HASIL REKOMENDASI ===
+        // === TENGAH ATAS: HASIL REKOMENDASI + TOMBOL POP-UP FILTER KANAN ===
         Label lblHasil = buatJudulSection("Hasil Rekomendasi");
-        labelStatusHasil = new Label("Atur filter di kiri lalu klik Cari Rekomendasi, atau buka menu Leaderboard di pojok kiri atas untuk benchmark & peringkat tiap kategori.");
+        labelStatusHasil = new Label("Isi menu Kebutuhan di kiri lalu klik Cari Rekomendasi. Gunakan tombol Filter & Urutkan di kanan atas untuk filter Prosesor, RAM, Harga, Performa, dan Preferensi.");
         labelStatusHasil.setTextFill(Color.web("#334155"));
         labelStatusHasil.setFont(Font.font("Segoe UI", 12));
         labelStatusHasil.setWrapText(true);
+
+        VBox boxJudulHasil = new VBox(2, lblHasil, labelStatusHasil);
+        HBox.setHgrow(boxJudulHasil, Priority.ALWAYS);
+
+        btnFilterHasil = new Button("Filter & Urutkan");
+        filterPopup = new FilterHasilPopup(() -> {
+            updateGayaTombolFilterHasil();
+            jalankanPencarianDanFilter();
+        });
+        updateGayaTombolFilterHasil();
+        btnFilterHasil.setOnAction(e -> filterPopup.toggle(btnFilterHasil));
+
+        HBox headerHasil = new HBox(12, boxJudulHasil, btnFilterHasil);
+        headerHasil.setAlignment(Pos.CENTER_LEFT);
 
         containerHasil = new VBox(11);
         containerHasil.setPadding(new Insets(4, 6, 4, 2));
@@ -256,23 +225,23 @@ public class Main extends Application {
         scrollHasil.setStyle("-fx-background: transparent; -fx-background-color: transparent;");
         VBox.setVgrow(scrollHasil, Priority.ALWAYS);
 
-        VBox panelTengah = new VBox(8, lblHasil, labelStatusHasil, scrollHasil);
-        panelTengah.setPadding(new Insets(16));
+        VBox panelTengah = new VBox(8, headerHasil, scrollHasil);
+        panelTengah.setPadding(new Insets(15));
         panelTengah.setStyle(STYLE_GLASS_PANEL);
         panelTengah.setEffect(buatBayanganHalus());
         HBox.setHgrow(panelTengah, Priority.ALWAYS);
 
         HBox barisAtas = new HBox(14, scrollFilter, panelTengah);
-        barisAtas.setPadding(new Insets(0, 0, 6, 0));
+        barisAtas.setPadding(new Insets(0, 0, 5, 0));
         barisAtas.setStyle("-fx-background-color: transparent;");
 
-        // === BAWAH: STATISTIK & HASIL PERBANDINGAN (TEMA PUTIH TRANSPARAN) ===
+        // === BAWAH: STATISTIK & HASIL PERBANDINGAN (UKURAN DIPERKECIL) ===
         radarChart = new RadarChartView();
 
-        containerTabelBeda = new VBox(10);
-        containerTabelBeda.setPadding(new Insets(14, 16, 14, 16));
+        containerTabelBeda = new VBox(7);
+        containerTabelBeda.setPadding(new Insets(10, 12, 10, 12));
         containerTabelBeda.setStyle("-fx-background-color: rgba(255,255,255,0.88); -fx-border-color: rgba(203,213,225,0.9); "
-                + "-fx-border-radius: 12; -fx-background-radius: 12;");
+                + "-fx-border-radius: 10; -fx-background-radius: 10;");
         HBox.setHgrow(containerTabelBeda, Priority.ALWAYS);
 
         scrollTabelBeda = new ScrollPane(containerTabelBeda);
@@ -280,17 +249,17 @@ public class Main extends Application {
         scrollTabelBeda.setStyle("-fx-background: transparent; -fx-background-color: transparent;");
         HBox.setHgrow(scrollTabelBeda, Priority.ALWAYS);
 
-        HBox panelStatistik = new HBox(14, radarChart, scrollTabelBeda);
-        panelStatistik.setMinHeight(350);
-        panelStatistik.setPrefHeight(395);
-        panelStatistik.setPadding(new Insets(14));
+        HBox panelStatistik = new HBox(12, radarChart, scrollTabelBeda);
+        panelStatistik.setMinHeight(205);
+        panelStatistik.setPrefHeight(238);
+        panelStatistik.setPadding(new Insets(10));
         panelStatistik.setAlignment(Pos.CENTER_LEFT);
         panelStatistik.setStyle(STYLE_GLASS_PANEL);
         panelStatistik.setEffect(buatBayanganHalus());
 
         splitKiriTengah = new SplitPane(barisAtas, panelStatistik);
         splitKiriTengah.setOrientation(Orientation.VERTICAL);
-        splitKiriTengah.setDividerPositions(0.47);
+        splitKiriTengah.setDividerPositions(0.68); // Panel atas lebih dominan, statistik lebih kecil
         splitKiriTengah.setStyle("-fx-background-color: transparent; -fx-box-border: transparent; -fx-padding: 0;");
 
         // === VIEW LEADERBOARD ===
@@ -333,9 +302,9 @@ public class Main extends Application {
         btnAksiPanelKanan.setMaxWidth(Double.MAX_VALUE);
 
         panelKanan = new VBox(10, headerPanelKanan, new Separator(), scrollPanelKanan, btnAksiPanelKanan);
-        panelKanan.setPrefWidth(315);
-        panelKanan.setMinWidth(315);
-        panelKanan.setPadding(new Insets(16));
+        panelKanan.setPrefWidth(310);
+        panelKanan.setMinWidth(310);
+        panelKanan.setPadding(new Insets(15));
         panelKanan.setStyle(STYLE_GLASS_PANEL);
         panelKanan.setEffect(buatBayanganHalus());
 
@@ -365,57 +334,60 @@ public class Main extends Application {
 
         // === EVENT HANDLER CARI & RESET ===
         btnCari.setOnAction(e -> {
+            filterPopup.sembunyikan();
             String nama = inputNama.getText().trim();
-            String budgetText = inputBudget.getText().trim().replace(".", "").replace(",", "");
+            String budgetDigits = inputBudget.getText().replaceAll("[^0-9]", "");
 
             if (nama.isEmpty()) {
                 tampilkanAlert(Alert.AlertType.ERROR, "Validasi Gagal", "Nama pengguna wajib diisi!");
                 return;
             }
 
-            int budget;
-            try {
-                budget = Integer.parseInt(budgetText);
-            } catch (NumberFormatException ex) {
-                tampilkanAlert(Alert.AlertType.ERROR, "Validasi Gagal", "Budget harus berupa angka bulat (contoh: 150000000)!");
+            if (budgetDigits.isEmpty()) {
+                tampilkanAlert(Alert.AlertType.ERROR, "Validasi Gagal", "Budget maksimal wajib diisi!");
                 return;
             }
 
+            long budgetLong;
+            try {
+                budgetLong = Long.parseLong(budgetDigits);
+            } catch (NumberFormatException ex) {
+                tampilkanAlert(Alert.AlertType.ERROR, "Validasi Gagal", "Budget harus berupa angka yang valid!");
+                return;
+            }
+
+            if (budgetLong > Integer.MAX_VALUE) {
+                tampilkanAlert(Alert.AlertType.ERROR, "Validasi Gagal", "Budget maksimal terlalu besar (maks. Rp 2,147,483,647)!");
+                return;
+            }
+
+            int budget = (int) budgetLong;
             if (budget < 3000000) {
                 tampilkanAlert(Alert.AlertType.ERROR, "Validasi Gagal", "Budget minimal adalah Rp 3.000.000!");
                 return;
             }
 
-            String ramInputRaw = comboRam.getEditor().getText().trim();
-            int ramMin;
-            if (ramInputRaw.isEmpty() || ramInputRaw.equalsIgnoreCase("Bebas")) {
-                ramMin = 0;
-            } else {
-                String angkaRam = ramInputRaw.toUpperCase().replace("GB", "").trim();
-                try {
-                    ramMin = Integer.parseInt(angkaRam);
-                } catch (NumberFormatException ex) {
-                    tampilkanAlert(Alert.AlertType.ERROR, "Validasi RAM Gagal",
-                            "Kapasitas RAM harus berupa \"Bebas\" atau angka (contoh: 16, 48, 64, 128)!");
-                    return;
-                }
-                if (ramMin < 0 || ramMin > 256) {
-                    tampilkanAlert(Alert.AlertType.ERROR, "Validasi RAM Gagal",
-                            "Masukkan kapasitas RAM antara 0 hingga 256 GB!");
-                    return;
-                }
-            }
-
-            boolean hitungMaxRam = (boolean) groupModeRam.getSelectedToggle().getUserData();
             String tipeDipilih = comboTipe.getValue();
-            String prosesorDipilih = comboProsesor.getValue();
             String kebutuhan = comboKebutuhan.getValue();
-            boolean prioritasRingan = cbRingan.isSelected();
-            boolean butuhOled = cbOled.isSelected();
+
+            // Simpan state pencarian utama dari panel Kebutuhan
+            sudahPernahCari = true;
+            lastNamaUser = nama;
+            lastBudget = budget;
+            lastTipeDipilih = tipeDipilih;
+            lastKebutuhan = kebutuhan;
+
+            // Perbarui daftar Merk pada Pop-up dari seluruh model yang sesuai budget & tipe
+            HasilRekomendasi[] basisMerk = katalog.cariRekomendasi(
+                    budget, tipeDipilih, "Semua Prosesor", kebutuhan, 0, true, false, false
+            );
+            filterPopup.updateDaftarMerk(basisMerk);
 
             String infoTipe = "Semua Tipe".equals(tipeDipilih) ? "" : " [" + tipeDipilih + "]";
+            String prosesorDipilih = filterPopup.getProsesorDipilih();
             String infoCpu = "Semua Prosesor".equals(prosesorDipilih) ? "" : " [" + prosesorDipilih + "]";
-            String infoRam = (ramMin == 0) ? "RAM Bebas" : ("RAM >= " + ramMin + "GB" + (hitungMaxRam ? " (Max)" : ""));
+            int ramMin = filterPopup.getRamMin();
+            String infoRam = (ramMin == 0) ? "RAM Bebas" : ("RAM >= " + ramMin + "GB" + (filterPopup.isHitungMaxRam() ? " (Max)" : ""));
             String catatan = nama + " - " + kebutuhan + infoTipe + infoCpu + " | " + infoRam + " | <= " + KatalogLaptop.formatRupiah(budget);
 
             if (!stackRiwayat.push(catatan)) {
@@ -424,28 +396,22 @@ public class Main extends Application {
             }
             refreshPanelKanan();
 
-            HasilRekomendasi[] hasil = katalog.cariRekomendasi(
-                    budget, tipeDipilih, prosesorDipilih, kebutuhan, ramMin, hitungMaxRam, prioritasRingan, butuhOled
-            );
-            KatalogLaptop.cetakLog("Pencarian oleh " + nama + " (" + tipeDipilih + ", " + prosesorDipilih + ") menemukan " + hasil.length + " model.");
-            renderKartuHasil(nama, tipeDipilih, prosesorDipilih, kebutuhan, ramMin, hitungMaxRam, hasil);
+            jalankanPencarianDanFilter();
         });
 
         btnReset.setOnAction(e -> {
             inputNama.clear();
-            inputBudget.setText("150000000");
+            inputBudget.setText("150,000,000");
             comboTipe.getSelectionModel().select(0);
             updatePreviewTipe("Semua Tipe");
-            comboProsesor.getSelectionModel().select(0);
             comboKebutuhan.getSelectionModel().select(2);
-            comboRam.setValue("Bebas");
-            comboRam.getEditor().setText("Bebas");
-            rbRamUpgrade.setSelected(true);
-            cbRingan.setSelected(false);
-            cbOled.setSelected(false);
             stackRiwayat.clear();
             queueBandingkan.clear();
             tabStatistikAktif = "Ringkasan";
+            sudahPernahCari = false;
+            filterPopup.resetFilter();
+            filterPopup.sembunyikan();
+            updateGayaTombolFilterHasil();
             containerHasil.getChildren().clear();
             labelStatusHasil.setText("Semua filter dan data telah direset.");
             refreshPanelKanan();
@@ -455,9 +421,9 @@ public class Main extends Application {
         refreshPanelKanan();
         refreshPanelStatistik();
 
-        // === LAYOUT UTAMA DENGAN LAPISAN BACKGROUND PIXEL CERAH ===
+        // === LAYOUT UTAMA ===
         HBox body = new HBox(14, areaUtama, panelKanan);
-        body.setPadding(new Insets(14));
+        body.setPadding(new Insets(12));
         body.setStyle("-fx-background-color: transparent;");
         VBox.setVgrow(body, Priority.ALWAYS);
 
@@ -471,7 +437,61 @@ public class Main extends Application {
         stage.setTitle("Aplikasi Rekomendasi Laptop");
         stage.setScene(scene);
         stage.setMaximized(true);
+        stage.setOnHidden(e -> filterPopup.sembunyikan());
         stage.show();
+    }
+
+    private void pasangFormatKomaAngka(TextField field) {
+        final boolean[] sedangFormat = {false};
+        field.textProperty().addListener((obs, oldVal, newVal) -> {
+            if (sedangFormat[0] || newVal == null) return;
+            String digitSaja = newVal.replaceAll("[^0-9]", "");
+            if (digitSaja.length() > 10) {
+                digitSaja = digitSaja.substring(0, 10);
+            }
+            String terformat = "";
+            if (!digitSaja.isEmpty()) {
+                long angka = Long.parseLong(digitSaja);
+                terformat = String.format(Locale.US, "%,d", angka);
+            }
+            if (!terformat.equals(newVal)) {
+                sedangFormat[0] = true;
+                field.setText(terformat);
+                field.positionCaret(terformat.length());
+                sedangFormat[0] = false;
+            }
+        });
+    }
+
+    private void jalankanPencarianDanFilter() {
+        if (!sudahPernahCari) {
+            return;
+        }
+
+        String prosesorDipilih = filterPopup.getProsesorDipilih();
+        int ramMin = filterPopup.getRamMin();
+        boolean hitungMaxRam = filterPopup.isHitungMaxRam();
+        boolean prioritasRingan = filterPopup.isPrioritasRingan();
+        boolean butuhOled = filterPopup.isButuhOled();
+
+        HasilRekomendasi[] hasilDasar = katalog.cariRekomendasi(
+                lastBudget, lastTipeDipilih, prosesorDipilih, lastKebutuhan,
+                ramMin, hitungMaxRam, prioritasRingan, butuhOled
+        );
+        HasilRekomendasi[] hasilAkhir = filterPopup.terapkan(hasilDasar);
+
+        KatalogLaptop.cetakLog("Pencarian oleh " + lastNamaUser + " (" + lastTipeDipilih + ", " + prosesorDipilih
+                + ") menampilkan " + hasilAkhir.length + " model.");
+
+        renderKartuHasil(lastNamaUser, lastTipeDipilih, prosesorDipilih,
+                lastKebutuhan, ramMin, hitungMaxRam, hasilAkhir);
+
+        if (filterPopup.adaFilterAktif()) {
+            String ringkas = filterPopup.getRingkasanAktif();
+            if (!ringkas.isEmpty()) {
+                labelStatusHasil.setText(labelStatusHasil.getText() + "  •  " + ringkas);
+            }
+        }
     }
 
     private void updatePreviewTipe(String tipe) {
@@ -509,6 +529,9 @@ public class Main extends Application {
     }
 
     private void setModeLeaderboard(boolean aktif) {
+        if (filterPopup != null) {
+            filterPopup.sembunyikan();
+        }
         modeLeaderboard = aktif;
         splitKiriTengah.setVisible(!aktif);
         splitKiriTengah.setManaged(!aktif);
@@ -518,6 +541,21 @@ public class Main extends Application {
             leaderboardView.refreshData();
         }
         updateGayaTombolHeader();
+    }
+
+    private void updateGayaTombolFilterHasil() {
+        int jumlahAktif = (filterPopup != null) ? filterPopup.hitungFilterAktif() : 0;
+        if (jumlahAktif > 0) {
+            btnFilterHasil.setText("Filter & Urutkan (" + jumlahAktif + ")");
+            btnFilterHasil.setStyle("-fx-background-color: linear-gradient(to right, #2563eb, #4f46e5); "
+                    + "-fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 12; "
+                    + "-fx-padding: 7 15; -fx-background-radius: 999; -fx-cursor: hand;");
+        } else {
+            btnFilterHasil.setText("Filter & Urutkan");
+            btnFilterHasil.setStyle("-fx-background-color: #ffffff; -fx-text-fill: #0f172a; "
+                    + "-fx-font-weight: bold; -fx-font-size: 12; -fx-padding: 7 15; "
+                    + "-fx-background-radius: 999; -fx-border-color: #94a3b8; -fx-border-radius: 999; -fx-cursor: hand;");
+        }
     }
 
     private void tambahKeBandingkan(Laptop lp) {
@@ -533,15 +571,6 @@ public class Main extends Application {
         refreshPanelKanan();
         refreshPanelStatistik();
         updateGayaTombolHeader();
-    }
-
-    private Button buatChipBudget(String label, String nilai, TextField targetBudget) {
-        Button chip = new Button(label);
-        chip.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 10.5));
-        chip.setStyle("-fx-background-color: #eff6ff; -fx-text-fill: #1d4ed8; -fx-border-color: #bfdbfe; "
-                + "-fx-border-radius: 999; -fx-background-radius: 999; -fx-padding: 3 9; -fx-cursor: hand;");
-        chip.setOnAction(e -> targetBudget.setText(nilai));
-        return chip;
     }
 
     private void togglePanelKanan(String tab) {
@@ -593,7 +622,7 @@ public class Main extends Application {
         if (hasil.length == 0) {
             labelStatusHasil.setText("Tidak ada perangkat yang cocok untuk " + namaUser + " (" + tipeDipilih
                     + " | " + prosesorDipilih + " | " + teksRam
-                    + "). Coba naikkan budget atau pilih \"Semua Tipe\" / \"Semua Prosesor\".");
+                    + "). Coba naikkan budget di menu Kebutuhan atau longgarkan filter pada tombol Filter & Urutkan.");
             return;
         }
 
@@ -837,23 +866,23 @@ public class Main extends Application {
         scrollTabelBeda.setFitToWidth(isi.length <= 3);
 
         Label lblHeader = new Label("STATISTIK & BENCHMARK" + (isi.length >= 2 ? " (" + isi.length + " LAPTOP)" : ""));
-        lblHeader.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 14.5));
+        lblHeader.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 13));
         lblHeader.setTextFill(Color.web("#0f172a"));
 
         Region sp = new Region();
         HBox.setHgrow(sp, Priority.ALWAYS);
 
-        HBox boxTabStat = new HBox(6);
+        HBox boxTabStat = new HBox(5);
         boxTabStat.setAlignment(Pos.CENTER_RIGHT);
         for (String tab : TAB_STATISTIK) {
             Button btn = new Button(tab);
             boolean aktif = tab.equals(tabStatistikAktif);
             if (aktif) {
                 btn.setStyle("-fx-background-color: #2563eb; -fx-text-fill: white; -fx-font-weight: bold; "
-                        + "-fx-font-size: 11; -fx-padding: 4 11; -fx-background-radius: 999; -fx-cursor: hand;");
+                        + "-fx-font-size: 10.5; -fx-padding: 3 9; -fx-background-radius: 999; -fx-cursor: hand;");
             } else {
                 btn.setStyle("-fx-background-color: #f1f5f9; -fx-text-fill: #334155; -fx-font-weight: semi-bold; "
-                        + "-fx-font-size: 11; -fx-padding: 4 11; -fx-background-radius: 999; "
+                        + "-fx-font-size: 10.5; -fx-padding: 3 9; -fx-background-radius: 999; "
                         + "-fx-border-color: #cbd5e1; -fx-border-radius: 999; -fx-cursor: hand;");
             }
             btn.setOnAction(e -> {
@@ -863,14 +892,14 @@ public class Main extends Application {
             boxTabStat.getChildren().add(btn);
         }
 
-        HBox barisHeaderStat = new HBox(10, lblHeader, sp, boxTabStat);
+        HBox barisHeaderStat = new HBox(8, lblHeader, sp, boxTabStat);
         barisHeaderStat.setAlignment(Pos.CENTER_LEFT);
         containerTabelBeda.getChildren().add(barisHeaderStat);
 
         if (isi.length == 0) {
-            Label kosong = new Label("Belum ada data perbandingan.\nKlik \"+ Bandingkan\" pada 2 laptop atau sebanyak mungkin laptop yang ingin diadu — grafik radar dan tabel 22 benchmark (Cinebench, Geekbench, 3DMark, CrystalDiskMark, AIDA64, dll) akan tampil di sini.");
+            Label kosong = new Label("Belum ada data perbandingan. Klik \"+ Bandingkan\" pada 2 atau lebih laptop untuk melihat grafik radar & 22 benchmark.");
             kosong.setTextFill(Color.web("#64748b"));
-            kosong.setFont(Font.font("Segoe UI", 12.5));
+            kosong.setFont(Font.font("Segoe UI", 11.5));
             kosong.setWrapText(true);
             containerTabelBeda.getChildren().add(kosong);
             return;
@@ -878,30 +907,30 @@ public class Main extends Application {
 
         if (isi.length == 1) {
             Laptop lp = isi[0];
-            Label info = new Label("Tambahkan 1 atau lebih perangkat lagi untuk perbandingan multi-laptop.\nRingkasan Pilihan #1 (" + lp.getNama() + "):");
+            Label info = new Label("Tambahkan 1 atau lebih perangkat lagi untuk perbandingan multi-laptop (" + lp.getNama() + "):");
             info.setTextFill(Color.web("#1d4ed8"));
-            info.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 12));
+            info.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 11.2));
             info.setWrapText(true);
 
             StringBuilder sb = new StringBuilder();
             if ("Ringkasan".equals(tabStatistikAktif)) {
-                sb.append("Prosesor : ").append(lp.getProsesor()).append(" [").append(lp.getArsitekturCpu()).append("]\n")
-                        .append("RAM      : ").append(lp.getRam()).append(" GB ").append(lp.getRamTipe()).append(" (Max ").append(lp.getRamMax()).append(" GB)\n")
-                        .append("SSD      : ").append(KatalogLaptop.formatKapasitas(lp.getSsd())).append(" ").append(lp.getSsdTipe()).append("\n")
-                        .append("Grafis   : ").append(lp.getGpu()).append("\n")
+                sb.append("CPU: ").append(lp.getProsesor()).append(" [").append(lp.getArsitekturCpu()).append("]")
+                        .append("  |  RAM: ").append(lp.getRam()).append("GB (Max ").append(lp.getRamMax()).append("GB)\n")
+                        .append("SSD: ").append(KatalogLaptop.formatKapasitas(lp.getSsd())).append(" ").append(lp.getSsdTipe())
+                        .append("  |  GPU: ").append(lp.getGpu()).append("\n")
                         .append("Cinebench R23: ").append(BenchmarkSuite.formatSkorTool(BenchmarkSuite.hitungSkorTool(lp, "Cinebench R23"), "Cinebench R23"))
                         .append("  |  3DMark Time Spy: ").append(BenchmarkSuite.formatSkorTool(BenchmarkSuite.hitungSkorTool(lp, "3DMark Time Spy"), "3DMark Time Spy"));
             } else {
                 String[] tools = getToolsDariTabStatistik(tabStatistikAktif);
                 for (String t : tools) {
                     int val = BenchmarkSuite.hitungSkorTool(lp, t);
-                    sb.append(t).append(" : ").append(BenchmarkSuite.formatSkorTool(val, t)).append("\n");
+                    sb.append(t).append(": ").append(BenchmarkSuite.formatSkorTool(val, t)).append("\n");
                 }
             }
 
             Label ringkas = new Label(sb.toString().trim());
             ringkas.setTextFill(Color.web("#1e293b"));
-            ringkas.setFont(Font.font("Segoe UI", 12));
+            ringkas.setFont(Font.font("Segoe UI", 11.2));
             ringkas.setWrapText(true);
 
             containerTabelBeda.getChildren().addAll(info, ringkas);
@@ -910,29 +939,29 @@ public class Main extends Application {
 
         int n = isi.length;
         GridPane grid = new GridPane();
-        grid.setHgap(10);
-        grid.setVgap(7);
+        grid.setHgap(8);
+        grid.setVgap(5);
 
         ColumnConstraints colLabel = new ColumnConstraints();
-        colLabel.setMinWidth(135);
-        colLabel.setPrefWidth(145);
+        colLabel.setMinWidth(120);
+        colLabel.setPrefWidth(130);
         grid.getColumnConstraints().add(colLabel);
 
         for (int i = 0; i < n; i++) {
             ColumnConstraints colLp = new ColumnConstraints();
             if (n <= 3) {
                 colLp.setHgrow(Priority.ALWAYS);
-                colLp.setMinWidth(145);
+                colLp.setMinWidth(135);
             } else {
-                colLp.setMinWidth(175);
-                colLp.setPrefWidth(185);
+                colLp.setMinWidth(165);
+                colLp.setPrefWidth(175);
             }
             grid.getColumnConstraints().add(colLp);
         }
 
         ColumnConstraints colMargin = new ColumnConstraints();
-        colMargin.setMinWidth(115);
-        colMargin.setPrefWidth(125);
+        colMargin.setMinWidth(108);
+        colMargin.setPrefWidth(116);
         grid.getColumnConstraints().add(colMargin);
 
         tambahHeaderTabel(grid, 0, "Ringkasan".equals(tabStatistikAktif) ? "Spesifikasi" : "Benchmark Tool", "#475569", Pos.CENTER_LEFT);
@@ -1029,25 +1058,25 @@ public class Main extends Application {
         String bgBaris = (row % 2 == 0) ? "rgba(248,250,252,0.9)" : "rgba(255,255,255,0.8)";
 
         Label lblFakta = new Label(namaFakta);
-        lblFakta.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 11.5));
+        lblFakta.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 10.8));
         lblFakta.setTextFill(Color.web("#475569"));
         lblFakta.setWrapText(true);
-        lblFakta.setPadding(new Insets(4, 6, 4, 4));
+        lblFakta.setPadding(new Insets(3, 5, 3, 4));
         lblFakta.setMaxWidth(Double.MAX_VALUE);
-        lblFakta.setStyle("-fx-background-color: " + bgBaris + "; -fx-background-radius: 6;");
+        lblFakta.setStyle("-fx-background-color: " + bgBaris + "; -fx-background-radius: 5;");
         grid.add(lblFakta, 0, row);
 
         for (int i = 0; i < n; i++) {
             boolean unggul = !semuaSama && (angkaNilai[i] == nilaiTerbaik);
             Label lbl = new Label(teksNilai[i]);
-            lbl.setFont(Font.font("Segoe UI", unggul ? FontWeight.BOLD : FontWeight.NORMAL, 11.5));
+            lbl.setFont(Font.font("Segoe UI", unggul ? FontWeight.BOLD : FontWeight.NORMAL, 10.8));
             lbl.setTextFill(unggul ? Color.web("#0f172a") : Color.web("#475569"));
             lbl.setWrapText(true);
-            lbl.setPadding(new Insets(4, 8, 4, 8));
+            lbl.setPadding(new Insets(3, 7, 3, 7));
             lbl.setMaxWidth(Double.MAX_VALUE);
             lbl.setStyle("-fx-background-color: " + (unggul ? "#eff6ff" : bgBaris)
-                    + "; -fx-background-radius: 6;"
-                    + (unggul ? " -fx-border-color: #bfdbfe; -fx-border-radius: 6;" : ""));
+                    + "; -fx-background-radius: 5;"
+                    + (unggul ? " -fx-border-color: #bfdbfe; -fx-border-radius: 5;" : ""));
             grid.add(lbl, i + 1, row);
         }
 
@@ -1067,15 +1096,15 @@ public class Main extends Application {
 
         Color warnaPemenang = RadarChartView.getWarnaSeri(idxTerbaik);
         Label badgeMargin = new Label(teksBadge);
-        badgeMargin.setFont(Font.font("Segoe UI", FontWeight.BOLD, 10.5));
+        badgeMargin.setFont(Font.font("Segoe UI", FontWeight.BOLD, 10));
         badgeMargin.setTextFill(semuaSama ? Color.web("#475569") : Color.WHITE);
-        badgeMargin.setPadding(new Insets(3, 9, 3, 9));
+        badgeMargin.setPadding(new Insets(2, 8, 2, 8));
         badgeMargin.setStyle("-fx-background-color: " + (semuaSama ? "#e2e8f0" : toHex(warnaPemenang))
                 + "; -fx-background-radius: 999;");
 
         HBox boxMargin = new HBox(badgeMargin);
         boxMargin.setAlignment(Pos.CENTER_RIGHT);
-        boxMargin.setPadding(new Insets(2, 2, 2, 2));
+        boxMargin.setPadding(new Insets(1, 2, 1, 2));
         grid.add(boxMargin, n + 1, row);
     }
 
@@ -1091,13 +1120,13 @@ public class Main extends Application {
 
     private void tambahHeaderTabel(GridPane grid, int col, String teks, String hexWarna, Pos align) {
         Label lbl = new Label(teks);
-        lbl.setFont(Font.font("Segoe UI", FontWeight.BOLD, 11.8));
+        lbl.setFont(Font.font("Segoe UI", FontWeight.BOLD, 11));
         lbl.setTextFill(Color.web(hexWarna));
         lbl.setWrapText(true);
         HBox box = new HBox(lbl);
         box.setAlignment(align);
-        box.setPadding(new Insets(0, 4, 6, 4));
-        box.setStyle("-fx-border-color: transparent transparent #cbd5e1 transparent; -fx-border-width: 0 0 1.5 0;");
+        box.setPadding(new Insets(0, 4, 4, 4));
+        box.setStyle("-fx-border-color: transparent transparent #cbd5e1 transparent; -fx-border-width: 0 0 1.2 0;");
         grid.add(box, col, 0);
     }
 
@@ -1112,7 +1141,7 @@ public class Main extends Application {
     private Label buatLabelField(String teks) {
         Label lbl = new Label(teks);
         lbl.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 11.5));
-        lbl.setTextFill(Color.BLACK);
+        lbl.setTextFill(Color.web("#1e293b"));
         return lbl;
     }
 

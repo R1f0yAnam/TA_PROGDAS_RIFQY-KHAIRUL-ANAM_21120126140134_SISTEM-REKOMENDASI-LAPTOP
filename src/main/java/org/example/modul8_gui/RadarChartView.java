@@ -36,24 +36,25 @@ public class RadarChartView extends VBox {
     private final Canvas canvas;
 
     public RadarChartView() {
-        setSpacing(6);
+        setSpacing(4);
         setAlignment(Pos.CENTER);
-        setPadding(new Insets(10, 10, 8, 10));
-        setMinWidth(452);
-        setStyle("-fx-background-color: rgba(255,255,255,0.86); -fx-background-radius: 12; "
-                + "-fx-border-color: rgba(203,213,225,0.9); -fx-border-radius: 12;");
+        setPadding(new Insets(6, 8, 6, 8));
+        setMinWidth(398);
+        setPrefWidth(404);
+        setStyle("-fx-background-color: rgba(255,255,255,0.88); -fx-background-radius: 10; "
+                + "-fx-border-color: rgba(203,213,225,0.9); -fx-border-radius: 10;");
 
-        boxLegenda = new FlowPane(8, 5);
+        boxLegenda = new FlowPane(6, 4);
         boxLegenda.setAlignment(Pos.CENTER);
-        boxLegenda.setPadding(new Insets(2));
+        boxLegenda.setPadding(new Insets(1));
 
         ScrollPane scrollLegenda = new ScrollPane(boxLegenda);
         scrollLegenda.setFitToWidth(true);
-        scrollLegenda.setPrefHeight(54);
-        scrollLegenda.setMaxHeight(64);
+        scrollLegenda.setPrefHeight(34);
+        scrollLegenda.setMaxHeight(40);
         scrollLegenda.setStyle("-fx-background: transparent; -fx-background-color: transparent;");
 
-        canvas = new Canvas(432, 274);
+        canvas = new Canvas(384, 232);
         getChildren().addAll(scrollLegenda, canvas);
 
         updateData(new Laptop[0]);
@@ -71,27 +72,27 @@ public class RadarChartView extends VBox {
         boxLegenda.getChildren().clear();
 
         if (daftarLaptop == null || daftarLaptop.length == 0) {
-            Label info = new Label("Tambahkan laptop ke Bandingkan untuk memunculkan grafik radar");
+            Label info = new Label("Tambahkan laptop ke Bandingkan untuk grafik radar");
             info.setTextFill(Color.web("#64748b"));
-            info.setFont(Font.font("Segoe UI", 11.5));
+            info.setFont(Font.font("Segoe UI", 11));
             boxLegenda.getChildren().add(info);
         } else {
             for (int i = 0; i < daftarLaptop.length; i++) {
                 Color warna = getWarnaSeri(i);
-                Circle titik = new Circle(4.5, warna);
+                Circle titik = new Circle(4.0, warna);
 
                 String namaPendek = daftarLaptop[i].getNama();
-                if (namaPendek.length() > 20) {
-                    namaPendek = namaPendek.substring(0, 18) + "..";
+                if (namaPendek.length() > 18) {
+                    namaPendek = namaPendek.substring(0, 16) + "..";
                 }
 
                 Label lbl = new Label("#" + (i + 1) + " " + namaPendek);
                 lbl.setTextFill(Color.web("#0f172a"));
-                lbl.setFont(Font.font("Segoe UI", FontWeight.BOLD, 11));
+                lbl.setFont(Font.font("Segoe UI", FontWeight.BOLD, 10.5));
 
-                HBox item = new HBox(5, titik, lbl);
+                HBox item = new HBox(4, titik, lbl);
                 item.setAlignment(Pos.CENTER_LEFT);
-                item.setPadding(new Insets(2, 8, 2, 8));
+                item.setPadding(new Insets(2, 7, 2, 7));
                 item.setStyle("-fx-background-color: rgba(241,245,249,0.92); -fx-background-radius: 999; "
                         + "-fx-border-color: #e2e8f0; -fx-border-radius: 999;");
                 boxLegenda.getChildren().add(item);
@@ -109,10 +110,11 @@ public class RadarChartView extends VBox {
         gc.clearRect(0, 0, w, h);
 
         double cx = w / 2.0;
-        double cy = h / 2.0 + 2;
-        double radius = 86.0;
+        double cy = h / 2.0;
+        double radius = 74.0;
         int jumlahSumbu = 6;
 
+        // 1. Jaring heksagonal (4 tingkat)
         gc.setLineWidth(1.1);
         for (int ring = 1; ring <= 4; ring++) {
             double r = radius * (ring / 4.0);
@@ -124,7 +126,7 @@ public class RadarChartView extends VBox {
                 py[i] = cy + r * Math.sin(sudut);
             }
             if (ring == 4) {
-                gc.setFill(Color.web("#f8fafc", 0.85));
+                gc.setFill(Color.web("#f8fafc", 0.9));
                 gc.fillPolygon(px, py, jumlahSumbu);
                 gc.setStroke(Color.web("#cbd5e1"));
             } else {
@@ -133,14 +135,16 @@ public class RadarChartView extends VBox {
             gc.strokePolygon(px, py, jumlahSumbu);
         }
 
+        // 2. Garis jari-jari
         gc.setStroke(Color.web("#e2e8f0"));
         for (int i = 0; i < jumlahSumbu; i++) {
             double sudut = Math.toRadians(i * 60.0 - 90.0);
             gc.strokeLine(cx, cy, cx + radius * Math.cos(sudut), cy + radius * Math.sin(sudut));
         }
 
+        // 3. Poligon untuk seluruh laptop yang dibandingkan
         if (daftarLaptop != null) {
-            double alphaFill = daftarLaptop.length > 3 ? 0.11 : 0.18;
+            double alphaFill = daftarLaptop.length > 3 ? 0.12 : 0.20;
             for (int idx = 0; idx < daftarLaptop.length; idx++) {
                 Laptop lp = daftarLaptop[idx];
                 int[] nilai = {
@@ -171,39 +175,61 @@ public class RadarChartView extends VBox {
 
                 gc.setFill(warna);
                 for (int i = 0; i < jumlahSumbu; i++) {
-                    gc.fillOval(px[i] - 3.3, py[i] - 3.3, 6.6, 6.6);
+                    gc.fillOval(px[i] - 3.2, py[i] - 3.2, 6.4, 6.4);
                 }
             }
         }
 
-        double[][] posisiLabel = {
-                {cx, cy - radius - 22},
-                {cx + radius + 54, cy - 44},
-                {cx + radius + 62, cy + 44},
-                {cx, cy + radius + 22},
-                {cx - radius - 62, cy + 44},
-                {cx - radius - 62, cy - 44}
-        };
+        // 4. Label kapsul proporsional mengikuti sisi heksagon
+        double dxSisi = radius * Math.cos(Math.toRadians(30.0));
+        double dySisi = radius * Math.sin(Math.toRadians(30.0));
 
-        gc.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 11));
+        gc.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 10.6));
         gc.setTextAlign(TextAlignment.CENTER);
 
         for (int i = 0; i < jumlahSumbu; i++) {
             String teks = LABEL_SUMBU[i];
-            double lx = posisiLabel[i][0];
-            double ly = posisiLabel[i][1];
-            double pillW = Math.max(74, teks.length() * 6.9 + 16);
-            double pillH = 22;
+            double pillW = Math.max(66, teks.length() * 6.5 + 16);
+            double pillH = 21;
+
+            double lx;
+            double ly;
+            switch (i) {
+                case 0: // Atas: Prosesor
+                    lx = cx;
+                    ly = cy - radius - 20;
+                    break;
+                case 1: // Kanan Atas: Memori
+                    lx = cx + dxSisi + 10 + pillW / 2.0;
+                    ly = cy - dySisi;
+                    break;
+                case 2: // Kanan Bawah: Penyimpanan
+                    lx = cx + dxSisi + 10 + pillW / 2.0;
+                    ly = cy + dySisi;
+                    break;
+                case 3: // Bawah: Grafis
+                    lx = cx;
+                    ly = cy + radius + 20;
+                    break;
+                case 4: // Kiri Bawah: Portabilitas
+                    lx = cx - dxSisi - 10 - pillW / 2.0;
+                    ly = cy + dySisi;
+                    break;
+                default: // Kiri Atas: Fitur & Layar
+                    lx = cx - dxSisi - 10 - pillW / 2.0;
+                    ly = cy - dySisi;
+                    break;
+            }
 
             gc.setFill(Color.web("#f1f5f9"));
-            gc.fillRoundRect(lx - pillW / 2.0, ly - pillH / 2.0, pillW, pillH, 22, 22);
+            gc.fillRoundRect(lx - pillW / 2.0, ly - pillH / 2.0, pillW, pillH, 20, 20);
 
             gc.setStroke(Color.web("#cbd5e1"));
             gc.setLineWidth(1.0);
-            gc.strokeRoundRect(lx - pillW / 2.0, ly - pillH / 2.0, pillW, pillH, 22, 22);
+            gc.strokeRoundRect(lx - pillW / 2.0, ly - pillH / 2.0, pillW, pillH, 20, 20);
 
             gc.setFill(Color.web("#0f172a"));
-            gc.fillText(teks, lx, ly + 4);
+            gc.fillText(teks, lx, ly + 3.8);
         }
     }
 }
